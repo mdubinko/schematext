@@ -1,0 +1,645 @@
+SCHEMATEXT EXAMPLES
+===================
+
+A collection of example circuits demonstrating the Schematext format.
+
+
+================================================================================
+EXAMPLE 1: LED BLINKER (555 ASTABLE)
+================================================================================
+
+A classic 555 timer in astable mode, blinking an LED at approximately 1Hz.
+
+
+SYSTEM
+======
+
+      ┯
+      |
+  [555_osc]---[led_driver]
+      |
+      ┷
+
+  KEY
+  ---
+  ┯: VCC, +9V (battery)
+  ┷: GND, 0V
+
+
+[555_osc]
+=========
+
+          ┯
+          |
+          +------+-----------------------+
+          |      |                       |
+         [R1]    |  .-----------------.  |
+          |      |  |                 |  |
+          +------+-7|DIS          VCC |8-+
+          |         |                 |  |
+         [R2]  +---6|THR           RST|4-+
+          |    |    |                 |
+          +----+---2|TRIG    U1       |
+          |         |                 |
+         [C1]  +---5|CTRL         OUT |3--<OUT
+          |   [C2]  |                 |
+          |    +---1|GND              |
+          |    |    '-----------------'
+          +----+
+          |
+          ┷
+
+  KEY
+  ---
+  U1: NE555 timer
+      Pin 1: GND
+      Pin 2: TRIG (trigger)
+      Pin 3: OUT (output)
+      Pin 4: RST (reset, tied high)
+      Pin 5: CTRL (control voltage)
+      Pin 6: THR (threshold)
+      Pin 7: DIS (discharge)
+      Pin 8: VCC
+
+  R1: 10k, timing resistor (charge path)
+  R2: 68k, timing resistor (charge/discharge)
+  C1: 10uF, timing capacitor
+  C2: 10nF, control pin bypass
+
+  NOTES
+  -----
+  Frequency ≈ 1.44 / ((R1 + 2×R2) × C1)
+           ≈ 1.44 / ((10k + 136k) × 10uF)
+           ≈ 0.99 Hz
+
+  Duty cycle ≈ (R1 + R2) / (R1 + 2×R2) ≈ 53%
+
+  NETLIST
+  -------
+  VCC> R1.1 U1.8 U1.4
+  > R1.2 R2.1 U1.7
+  > R2.2 C1.1 U1.6 U1.2
+  > U1.5 C2.1
+  GND> C1.2 C2.2 U1.1
+  OUT> U1.3
+
+
+[led_driver]
+============
+
+                       ⚡
+IN>---[ R3 ]---[ LED1 ]▶---+
+                           ┷
+
+  KEY
+  ---
+  R3: 330, current limiting
+  LED1: red LED, 20mA typical
+
+  NOTES
+  -----
+  LED current = (VCC - Vf - Vout_low) / R3
+              ≈ (9V - 2V - 0.1V) / 330
+              ≈ 21mA
+
+
+================================================================================
+EXAMPLE 2: AUDIO PREAMPLIFIER (TWO-STAGE BJT)
+================================================================================
+
+A high-gain audio preamp suitable for microphone or guitar input.
+
+
+SYSTEM
+======
+
+                           ┯
+                           |
+IN>---[input_buffer]---[ce_gain]---[output_buffer]---<OUT
+                           |
+                           ┷
+
+  KEY
+  ---
+  ┯: VCC, +9V
+  ┷: GND, 0V
+
+  NOTES
+  -----
+  Total gain ≈ 100 (40 dB)
+  Bandwidth: 20Hz - 20kHz
+
+
+[input_buffer]
+==============
+
+IN>---[ C1 ]---+---<SIG_A
+               |
+              [R1]
+               |
+               ┷
+
+  KEY
+  ---
+  C1: 1uF, input DC blocking
+  R1: 100k, input impedance
+
+  NOTES
+  -----
+  High input impedance for microphone/piezo sources
+  -3dB point at f = 1/(2pi × R1 × C1) ≈ 1.6Hz
+
+
+[ce_gain]
+=========
+
+                ┯
+                |
+          +-----+------+
+          |            |
+         [R2]         [R4]
+          |            |
+          +---+        +---[ C3 ]---<SIG_B
+          |   |        |
+SIG_A>-[ C2 ]-+-----b[ Q1]
+                       ▼
+                       |
+                      [R5]
+                       |
+                 +-----+-----+
+                 |           |
+                [R3]        [C4]
+                 |           |
+                 +-----+-----+
+                       |
+                       ┷
+
+  KEY
+  ---
+  Q1: 2N3904 npn, low-noise
+  R2: 47k, bias divider top
+  R3: 10k, bias divider bottom
+  R4: 4.7k, collector load
+  R5: 470, emitter degeneration
+  C2: 100nF, input coupling
+  C3: 10uF, output coupling
+  C4: 100uF, emitter bypass
+
+  NOTES
+  -----
+  Bias point: Vb ≈ VCC × R3/(R2+R3) ≈ 1.6V
+              Ve ≈ 0.9V, Ic ≈ 1.9mA
+  Gain ≈ R4 / R5 ≈ 10 (with C4 in place for AC)
+  Gain ≈ R4 / (R5 + re) ≈ 8 (without bypass)
+
+  NETLIST
+  -------
+  VCC> R2.1 R4.1
+  > R2.2 Q1.b C2.2
+  > R4.2 Q1.c C3.1
+  > Q1.e R5.1
+  > R5.2 R3.1 C4.1
+  GND> R3.2 C4.2
+  SIG_A> C2.1
+  SIG_B> C3.2
+
+
+[output_buffer]
+===============
+
+            |\
+            |  \
+SIG_B>-----3|+   \
+            |  U1  >6--+---<OUT
+       +---2|-   /     |
+       |    |  /       |
+       |    |/         |
+       |               |
+       +---------------+
+
+  KEY
+  ---
+  U1: TL071 op-amp (V+ to pin 4, V- to pin 7)
+
+  NOTES
+  -----
+  Unity gain buffer (100% feedback)
+  Low output impedance drives headphones or next stage
+
+  NETLIST
+  -------
+  SIG_B> U1.3
+  OUT> U1.2 U1.6
+
+
+================================================================================
+EXAMPLE 3: H-BRIDGE MOTOR DRIVER
+================================================================================
+
+A basic H-bridge using discrete MOSFETs for bidirectional DC motor control.
+
+
+SYSTEM
+======
+
+              ┯
+              |
+[ctrl]---[h_bridge]---[M1]
+              |
+              ┷
+
+  KEY
+  ---
+  ┯: VCC, +12V (motor supply)
+  ┷: GND, 0V
+  M1: DC motor, brushed, 12V
+
+
+[ctrl]
+======
+
+FWD>-------<CTRL_A
+
+REV>-------<CTRL_B
+
+  KEY
+  ---
+  FWD: Forward signal (active high, 5V logic)
+  REV: Reverse signal (active high, 5V logic)
+
+  NOTES
+  -----
+  Never assert FWD and REV simultaneously (shoot-through!)
+  Add dead-time logic or interlock in real designs
+
+
+[h_bridge]
+==========
+
+                           ┯
+                           |
+                 +---------+-----------+
+                 |                     |
+                 ▼                     ▼
+CTRL_A>--[R1]-╢[ Q1]                 [ Q2]╟-[R2]--<CTRL_B
+                 |                     |
+                 +------<M+   M->------+
+                 |                     |
+CTRL_A>--[R3]-╢[ Q3]                 [ Q4]╟-[R4]--<CTRL_B
+                 ▼                     ▼
+                 |                     |
+                 +-----------+-----------+
+                           |
+                           ┷
+
+  KEY
+  ---
+  Q1: IRF9540 P-channel MOSFET, high-side left
+  Q2: IRF9540 P-channel MOSFET, high-side right
+  Q3: IRLZ44N N-channel MOSFET, low-side left
+  Q4: IRLZ44N N-channel MOSFET, low-side right
+  R1: 10k, Q1 gate resistor
+  R2: 10k, Q2 gate resistor
+  R3: 10k, Q3 gate resistor
+  R4: 10k, Q4 gate resistor
+  M+, M-: motor connection points
+
+  NOTES
+  -----
+  Forward: CTRL_A low, CTRL_B high
+           Q1 on (P-FET, Vgs<0), Q4 on (N-FET, Vgs>0)
+           Current: VCC → Q1 → M+ → motor → M- → Q4 → GND
+
+  Reverse: CTRL_A high, CTRL_B low
+           Q2 on, Q3 on
+           Current: VCC → Q2 → M- → motor → M+ → Q3 → GND
+
+  Brake: Both low → Q1+Q2 on, motor shorted through high-side
+  Coast: Not achievable with 2-wire control (needs per-FET drive)
+
+  Add flyback diodes across each MOSFET in production!
+  Add gate drivers for high-side P-FETs at higher voltages
+
+  NETLIST
+  -------
+  VCC> Q1.s Q2.s
+  CTRL_A> R1.1 R3.1
+  > R1.2 Q1.g
+  > R3.2 Q3.g
+  CTRL_B> R2.1 R4.1
+  > R2.2 Q2.g
+  > R4.2 Q4.g
+  M+> Q1.d Q3.d
+  M-> Q2.d Q4.d
+  GND> Q3.s Q4.s
+
+
+================================================================================
+EXAMPLE 4: LINEAR POWER SUPPLY
+================================================================================
+
+A simple regulated 5V supply from AC mains (via transformer).
+
+
+SYSTEM
+======
+
+AC>---[xfmr]---[rectifier]---[filter]---[regulator]---<+5V
+                                              |
+                                              ┷
+
+  KEY
+  ---
+  AC: Mains input (120VAC or 240VAC depending on region)
+  +5V: Regulated DC output
+  ┷: Common ground
+
+
+[xfmr]
+======
+
+
+AC>------)  (------<SEC_A
+         )  (
+         )  (
+  N>-----)  (------<SEC_B
+
+
+  KEY
+  ---
+  T1: 120VAC to 9VAC transformer
+      Primary: mains (AC, N)
+      Secondary: 9VAC RMS (SEC_A, SEC_B)
+
+  NOTES
+  -----
+  Peak secondary voltage ≈ 9 × 1.414 ≈ 12.7V
+
+
+[rectifier]
+===========
+
+                   +---<OUT
+                   |
+       +--[ D1 ]▶--+--◀[ D3 ]--+
+       |                       |
+SEC_A>-+                       +-<SEC_B
+       |                       |
+       +--◀[ D2 ]--+--[ D4 ]▶--+
+                   |
+                   ┷
+
+  KEY
+  ---
+  D1, D2, D3, D4: 1N4007, 1A rectifier diodes
+                   (or use single bridge rectifier module)
+
+  NOTES
+  -----
+  Full-wave bridge rectifier
+  D1,D3 conduct to OUT; D2,D4 return from GND
+  Output ≈ 12.7V - 1.4V (two diode drops) ≈ 11.3V peak
+
+  NETLIST
+  -------
+  SEC_A> D1.a D2.k
+  SEC_B> D3.a D4.k
+  OUT> D1.k D3.k
+  GND> D2.a D4.a
+
+
+[filter]
+========
+
+IN>---+---<OUT
+      +
+     [C1]
+      |
+      ┷
+
+  KEY
+  ---
+  C1: 2200uF 25V, electrolytic, main filter
+
+  NOTES
+  -----
+  Ripple ≈ I_load / (f × C)
+  At 500mA, 120Hz: ≈ 500mA / (120Hz × 2200uF) ≈ 1.9V ripple
+
+
+[regulator]
+===========
+
+             .----------------.
+             |                |
+IN>---------1|VIN         VOUT|3--+---<OUT
+             |      U1        |   |
+        +---2|GND             |  [C2]
+        |    |                |   |
+        |    '----------------'   |
+        |                         |
+        +---------+---------------+
+                  |
+                  ┷
+
+  KEY
+  ---
+  U1: LM7805 linear regulator
+      Pin 1: VIN (input, 7-25V)
+      Pin 2: GND
+      Pin 3: VOUT (regulated 5V)
+  C2: 100uF 10V, output smoothing
+
+  NOTES
+  -----
+  Input must be > 7V for proper regulation
+  Max continuous current: 1A (with heatsink)
+  Dropout voltage: ~2V
+
+
+================================================================================
+EXAMPLE 5: NON-INVERTING OP-AMP WITH OFFSET NULL
+================================================================================
+
+Precision amplifier showing optional offset adjustment pins.
+
+
+SYSTEM
+======
+
+           ┯
+           |
+IN>---[precision_amp]---<OUT
+           |
+           ┷
+
+  KEY
+  ---
+  ┯: V+, +15V
+  ┷: V-, -15V (split supply)
+
+
+[precision_amp]
+===============
+
+              |\
+              |  \1--<OFS_NUL_A
+IN>----------3|+   \
+              |  U1  >6--------+---<OUT
+         +---2|-   /           |
+         |    |  /5-<OFS_NUL_B |
+         |    |/               |
+         |                     |
+         +----[ R2 ]-----------+
+         |
+       [ R1 ]
+         |
+         ┷
+
+   Offset null (optional):
+
+         
+      OFS_NUL_A>--[ VR1 ]--<OFS_NUL_B
+                     ▲
+                     |
+                     |
+                     ┷
+                   -15V
+
+  KEY
+  ---
+  U1: OP07 precision op-amp
+      +: pin 3
+      -: pin 2
+      out: pin 6
+      V+: pin 7
+      V-: pin 4
+      N1: pin 1, offset null
+      N2: pin 5, offset null
+
+  R1: 1k, 0.1%, metal film
+  R2: 99k, 0.1%, metal film
+  VR1: 10k trimpot, offset adjustment (wiper to V+)
+
+  NOTES
+  -----
+  Gain = 1 + R2/R1 = 100
+  Use matched resistors for best performance
+  Offset null: adjust VR1 until Vout=0 when Vin=0
+
+  NETLIST
+  -------
+  IN> U1.3
+  > U1.2 R2.1 R1.1
+  OFS_NUL_A> U1.1
+  OFS_NUL_B> U1.5
+  OUT> U1.6 R2.2
+  GND> R1.2
+
+
+================================================================================
+EXAMPLE 6: VOLTAGE REFERENCE WITH BUFFER
+================================================================================
+
+Precision 2.5V reference for ADC or DAC applications.
+
+
+SYSTEM
+======
+
+     ┯
+     |
+  [vref]---[buffer]---<VREF_OUT
+     |
+     ┷
+
+  KEY
+  ---
+  ┯: VCC, +5V
+  ┷: GND, 0V
+  VREF_OUT: 2.500V precision reference
+
+
+[vref]
+======
+
+           ┯
+           |
+          [R1]
+           |
+           +---<OUT
+           |
+       .--------.
+       |        |
+ VIN>-1|VIN    T|3
+       |   U1   |
+       |        |
+       |  GND   |
+       '--------'
+           2
+           ┷
+
+  KEY
+  ---
+  U1: LM4040-2.5 shunt reference
+      Pin 1: VIN, cathode (positive)
+      Pin 2: GND, anode (negative)
+      Pin 3: T, trim (leave open or use for fine adjust)
+
+  R1: 1k, sets bias current
+
+  NOTES
+  -----
+  Bias current = (VCC - 2.5V) / R1 = 2.5mA
+  Accuracy: ±0.1% typical
+
+
+[buffer]
+========
+
+          |\
+          |  \
+IN>------3|+   \
+          |  U2  >6---+---<OUT
+     +---2|-   /      |
+     |    |  /        |
+     |    |/          |
+     |                |
+     +----------------+
+
+  KEY
+  ---
+  U2: OPA340 rail-to-rail op-amp (V+ to pin 4, V- to pin 7)
+      +: pin 3
+      -: pin 2
+      out: pin 6
+
+  NOTES
+  -----
+  Unity gain buffer (100% feedback)
+  Provides low-impedance reference output
+  Can drive ADC reference inputs directly
+
+  NETLIST
+  -------
+  IN> U2.3
+  OUT> U2.2 U2.6
+
+
+================================================================================
+FORMAT NOTES
+================================================================================
+
+These examples demonstrate:
+
+1. Hierarchical structure: SYSTEM level shows block relationships,
+   each block drills down to component level.
+
+2. Consistent conventions: ┯ and ┷ for power rails, IN>---/---<OUT
+   for ports, spec-compliant component notation throughout.
+
+3. Legend separation: Diagrams stay visually clean, all values and
+   details in KEY, design rationale in NOTES.
+
+4. Redundancy: NETLIST sections provide machine-verifiable connectivity
+   independent of diagram formatting.

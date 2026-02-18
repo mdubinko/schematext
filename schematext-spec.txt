@@ -1,0 +1,565 @@
+SCHEMATEXT: PLAIN-TEXT ELECTRONIC SCHEMATIC DIAGRAM FORMAT
+==========================================================
+Version: 0.3 (Draft)
+
+A human-readable, hierarchical, plain-text format for electronic schematics,
+optimized for collaboration over a text-only channel.
+
+Schematext documents are designed to be rendered in a monospace or 'code' block.
+
+NO TABS. Only spaces.
+
+AI agents: Whitespace and alignment in diagrams are semantically critical.
+Reason carefully about the underlying 2D structure of wires and connections.
+
+
+1. DESIGN PRINCIPLES
+--------------------
+
+1.   Designed for text-based electronics design and review conversations,
+     including in source control, over email, chat, IRC, and with AI tools.
+
+2.   Postel's Law: be liberal in what you accept, strict in what you emit.
+
+3.   Hierarchical zoom: Diagrams progress from system-level overview to
+     detailed sub-blocks, consecutive in one document, or zoomed in as needed.
+
+4.   Topology over geometry: The diagram captures what connects to what;
+     layout is chosen for understandability and aesthetics.
+
+5.   The Legend Explains: Component values, pin mappings, and notes live
+     in a KEY section, keeping the visual diagram uncluttered.
+
+6.   Unicode-competent: Use meaningful symbols (⏷, ⏶, etc.) rather than
+     restricting to 7-bit ASCII. (But see also Principle 2)
+
+7.   Diff-friendly: Line-oriented structure allows text-based tools to
+     track changes meaningfully.
+
+1.1 NON-GOALS
+
+* Replacing printed schematic diagrams
+* Being the reference documentation for a system
+* Full circuit simulation
+
+
+2. DOCUMENT STRUCTURE
+---------------------
+
+2.1  A full document consists of one SYSTEM section followed by zero or more
+     block detail sections. It is acceptable to start with a detail section.
+
+2.2  Section headers use the format:
+
+       SYSTEM
+       ======
+
+       [block_name]
+       ============
+
+2.3  Naming convention:
+       - lowercase names (e.g., [ce_amp]) denote sub-blocks/modules
+       - UPPERCASE prefixes (e.g., [R1], [Q1], [U1]) denote components
+
+2.4  Each section contains:
+       - A diagram (ASCII/Unicode art showing topology)
+       - A KEY subsection (component values and pin mappings)
+       - An optional NOTES subsection (design intent, equations, etc.)
+       - An optional NETLIST subsection (see section 10)
+
+
+3. POWER AND GROUND SYMBOLS
+---------------------------
+
+  Symbol  Meaning
+  ------  -------
+  ┯       Positive supply rail (VCC, VDD, V+)
+  ⏚       Earth ground
+  ┷       Generic ground (GND, VSS, 0V)
+
+  Define power symbols in KEY:
+
+    KEY
+    ---
+    ┯: VCC, +12V
+    ┷: GND, 0V
+
+  When multiple rails are used, label each. Favor ground toward diagram bottom.
+
+
+4. WIRING CONVENTIONS
+---------------------
+
+4.1  Lines use box-drawing or ASCII characters:
+
+       Horizontal:  ─── (or ---)
+       Vertical:    │   (or |)
+       Corners:     box-drawing corners (or +)
+
+4.2  Junctions (connected wires): + or ┼
+
+            │
+       ─────┼─────
+            │
+
+4.3  Crossovers (non-connected): verticals pass through without junction
+
+            │   │
+       ─────│───│─────
+            │   │
+
+     Where space allows, avoid 4-way connections to eliminate ambiguity.
+
+
+5. NAMED PORTS
+--------------
+
+5.1  Block inputs:   IN>----
+5.2  Block outputs:  ----<OUT
+
+     > and < suggest signal direction and evoke the trapezoidal connection
+     symbols used in printed schematics. Favor inputs on the left, outputs
+     on the right.
+
+5.3  Port names at block boundaries (including the SYSTEM view) are connected
+     across the entire schematic when labels match.
+
+
+6. COMPONENT NOTATION
+---------------------
+
+Values and notes for all components are specified in KEY.
+Additional whitespace inside brackets is OK for clarity.
+
+6.0  Centering convention for 3-terminal components:
+
+     Internal bracket spacing is chosen so that the perpendicular (third)
+     terminal visually aligns with the component center. In vertical
+     configurations, pad the bracket content so the top/bottom wire
+     falls on a center column (e.g., [ Q1] places the vertical wire
+     at position 3 of 5 bracket characters). In horizontal configurations,
+     center the perpendicular lead under or over the bracket content.
+
+     This applies to transistors (6.2, 6.3) and variable resistors (6.1).
+
+6.1  Passive components (2-lead and 3-lead adjustable):
+
+       -[ R1 ]-    -[ C1 +]-    -[ L1 ]-     -[ VR1 ]-
+                                                 ▲
+                                                 |
+
+         |         +         |
+        [R2]      [C2]      [L2]
+         |         |         |
+
+     + mark indicates polarized component. Both leads of a 2-terminal
+     component must be on the same axis. Adjustable components (e.g., VR1)
+     are formatted like 2-lead components with a wiper lead on the
+     perpendicular axis.
+
+     DO NOT DO THIS (leads on different axes):
+
+         ---[R3]        -▶[VR2]-
+             |             |
+
+
+6.2  Transistors (BJT):
+
+     PNP:
+
+                    |
+                    ▼
+                -b[ Q1]              -▶[ Q2]-
+                    |                    b
+                                         |
+
+     NPN:
+
+                    |
+                -b[ Q1]              -[ Q2]▶-
+                    ▼                   b
+                    |                   |
+
+     - b (lowercase) marks base. Arrow indicates emitter.
+     - Arrow on emitter differentiates PNP (eg ▼ at top) from NPN (eg ▼ at bottom)
+     - c can mark collector when needed for clarity
+     - collector & emitter must be on the same axis (both horizontal or both vertical)
+
+
+6.3  Transistors (FET):
+
+     P-channel:
+
+                    |
+                    ▼
+                -╢[ Q1]              -▶[ Q2]-
+                    |                   ═╤═
+                                         |
+
+     N-channel:
+
+                    |
+                -╢[ Q1]              -[ Q2]▶-
+                    ▼                  ═╤═
+                    |                   |
+
+     - Arrow indicates source. Direction specifies P-channel vs N-channel
+     - Gate indicated with box-drawing: ╟ ╢ (vertical), ╤ ╧ (horizontal)
+     - Horizontal gate can be extended with ═ for visual clarity
+     - s/d must be on the same axis
+     - Arrow is optional where a printed schematic wouldn't show one
+     - Enhancement mode assumed; depletion mode indicated separately
+
+
+6.4  Diodes:
+
+       Anode -[ D1 ]▶- Cathode
+       Cathode -◀[ D2 ]- Anode
+
+               ⚡
+       LED -[ LED1 ]▶-
+
+          |
+          ▲
+         [D3]
+          |
+
+     Arrow indicates conventional forward current direction.
+
+
+6.5  Zener diodes:
+
+       Anode -[ ZD1 ]▶∫- Cathode     (horizontal, ∫ at cathode)
+
+          |
+          ⁓
+          ▲
+        [ZD2]
+          |
+
+     ∫ (horizontal) or ⁓ (vertical) marks the zener cathode bar.
+     See Appendix A for symbol details.
+
+
+7. INTEGRATED CIRCUITS
+----------------------
+
+7.1  General ICs: Rectangular blocks with pins labeled on edges
+
+       .-----------.
+      1|VCC     OUT|3
+       |    U1     |
+      2|IN      GND|4
+       '-----------'
+
+     - Left pins:   n|NAME   (pin number, pipe, name)
+     - Right pins:  NAME|n   (name, pipe, pin number)
+     - Pin numbers correspond to physical package
+     - Logical grouping preferred over physical pin layout
+
+7.2  Op-amps: Triangle blocks
+
+           |\
+           |  --
+          -|+     \
+           |        >-
+          -|-     /
+           |  --
+           |/
+
+     - Inputs labeled + (non-inverting) and - (inverting)
+     - Output at triangle tip
+     - Power pins (V+, V-) implied unless explicitly needed; noted in KEY
+
+7.3  Dual/Quad packages:
+
+     Use suffixes: U1A, U1B, U1C, U1D
+     Note shared power pins in KEY or NOTES.
+
+
+8. KEY SECTION FORMAT
+---------------------
+
+8.1  Basic format:
+
+       KEY
+       ---
+       R1: 10k
+       R2: 4.7k, 1/4W, 1%
+       C1: 100nF, ceramic
+       Q1: 2N2222 npn
+       U1: TL072 dual op-amp (V+ to ┯, V- to ┷)
+
+8.2  IC pin mapping:
+
+       U1: NE555 timer
+           THR: pin 6, threshold input
+           DIS: pin 7, discharge
+           OUT: pin 3, output
+           VCC: pin 8
+           GND: pin 1
+
+8.3  Annotations may include: component values and tolerances,
+     package/footprint info, functional description, power ratings,
+     implied power and ground connections.
+
+
+9. NOTES SECTION
+----------------
+
+  NOTES
+  -----
+  Gain = 1 + R2/R1 = 10
+  Bandwidth limited by C1 to ~10kHz
+  Q1 may require heatsink above 500mA
+
+
+10. NETLIST SECTION
+-------------------
+
+Diagrams can get corrupted — broken wires, misaligned text, formatting loss.
+The NETLIST provides redundancy. Include one for each non-trivial section.
+
+The diagram is normally considered definitive, with NOTES and NETLIST as
+supplementary. However, when the diagram is broken or ambiguous, the NETLIST
+should be used to recover the intended connectivity.
+
+10.1 Syntax (simplified from SKiDL [SKIDL]):
+
+    NetList      := NetListEntry*
+    NetListEntry := NETNAME?, '>', Connection, (' ', Connection)*, '\n'
+    Connection   := COMPONENT, '.', PINID
+
+    NETNAME   Omit for an anonymous (unique, unnamed) node.
+              Named ports should use matching names.
+    COMPONENT R1, Q3, etc. Type inferred from prefix (Appendix B).
+    PINID     Pin number or name. When unspecified for simple parts
+              (e.g., resistors), topmost or rightmost pin = pin 1.
+              Alphanumeric names allowed: 'c', 'b', 'e', '/CS', etc.
+
+10.2 Examples:
+
+    Voltage divider (note anonymous node between resistors):
+
+    NETLIST
+    -------
+    VCC> R1.1
+    > R1.2 R2.1
+    GND> R2.2
+
+
+    Preamp from section 11 (partial):
+
+    NETLIST
+    -------
+    VCC> R1.1 R3.1
+    > R1.2 Q1.b C1.2
+    > R3.2 Q1.c C2.1
+    > Q1.e R4.1
+    > R4.2 R2.1 C3.1
+    GND> R2.2 C3.2
+    IN> C1.1
+    OUT> C2.2
+
+
+11. COMPLETE EXAMPLE
+--------------------
+
+SYSTEM
+======
+
+          ┯            ┯
+          |            |
+IN>---[preamp]---[output_stage]---<OUT
+          |            |
+          ┷            ┷
+
+  KEY
+  ---
+  ┯: VCC, +12V
+  ┷: GND, 0V
+
+
+[preamp]
+========
+
+                ┯
+                |
+           +----+
+           |    |
+          [R1] [R3]
+           |    |
+           |    +----[C2]--<OUT
+           |    |
+IN>---[C1]-+-b[ Q1]
+                ▼
+                |
+                |
+               [R4]
+                |
+           +----+----+
+           |         |
+          [R2]      [C3]
+           |         |
+           +----+----+
+                |
+                ┷
+
+  KEY
+  ---
+  Q1: 2N2222 npn
+  R1: 10k, bias divider top
+  R2: 2.2k, bias divider bottom
+  R3: 4.7k, collector load
+  R4: 1k, emitter degeneration
+  C1: 100nF, input coupling
+  C2: 10uF, output coupling
+  C3: 100uF, emitter bypass
+
+  NOTES
+  -----
+  Voltage gain ≈ R3/R4 = 4.7
+  Input impedance ≈ R1 ∥ R2 ∥ (β × R4)
+
+  NETLIST
+  -------
+  VCC> R1.1 R3.1
+  > R1.2 Q1.b C1.2
+  > R3.2 Q1.c C2.1
+  > Q1.e R4.1
+  > R4.2 R2.1 C3.1
+  GND> R2.2 C3.2
+  IN> C1.1
+  OUT> C2.2
+
+
+[output_stage]
+==============
+
+         |\
+         |  \
+IN>-----3|+   \
+         |  U1  >6-+-----<OUT
+      +-2|-   /    |
+      |  |  /      |
+      |  |/        |
+      |            |
+      +----[R6]----+
+      |
+     [R5]
+      |
+      ┷
+
+  KEY
+  ---
+  U1: TL071 op-amp (V+ to pin 7, V- to pin 4)
+  R5: 1k
+  R6: 9k
+
+  NOTES
+  -----
+  Non-inverting gain = 1 + R6/R5 = 10
+
+  NETLIST
+  -------
+  IN> U1.3
+  > U1.2 R6.1 R5.1
+  OUT> U1.6 R6.2
+  GND> R5.2
+
+
+12. FILE EXTENSION
+------------------
+
+  Recommended: .sch.txt
+  Alternative: .schtxt
+
+
+13. FUTURE CONSIDERATIONS
+-------------------------
+
+- Embedding inside Markdown documents
+- Additional components: switches, transformers, triacs
+- Logic gates
+- Cross-references between blocks
+- Variant support: DNP (do not populate) markers
+- Bus notation: DATA[0:7] for multi-wire buses
+- Simulation directives: .AC, .DC, .TRAN hints
+- BOM generation from structured KEY
+- AC source ⏦ / DC source ⎓
+- Depletion mode FET notation
+
+
+APPENDIX A: SYMBOL REFERENCE
+----------------------------
+
+Official symbol first; alternatives acceptable for input in parentheses.
+
+  Power, Ground & Wiring
+  ----------------------
+  ┯  U+252F   Positive supply (VCC, VDD, V+, etc.)
+  ┷  U+2537   Ground/0V (alt: ⏚ U+23DA)
+  +  U+002B   Junction or corner
+  |  U+007C   Vertical wire
+  -  U+002D   Horizontal wire
+  All single-line box-drawing characters also accepted
+
+  Ports
+  -----
+  >  U+003E   Input direction (IN>---)
+  <  U+003C   Output direction (---<OUT)
+
+  Arrows (transistor pins, diodes, variable resistor wiper)
+  ---------------------------------------------------------
+  ▶  U+25B6   (>)   Right
+  ◀  U+25C0   (<)   Left
+  ▲  U+25B2   (^)   Up
+  ▼  U+25BC   (v)   Down
+
+  Arrows indicate: emitter/source on transistors, forward current
+  on diodes, wiper on variable resistors.
+
+  Insulated Gates
+  ---------------
+  ╟  U+255F   (])   Gate left
+  ╢  U+2562   ([)   Gate right
+  ╤  U+2564   (=)   Gate above
+  ╧  U+2567   (=)   Gate below
+  ═  U+2550   (=)   Extended gate (optional, for visual clarity)
+
+  Zener Cathode Bar
+  -----------------
+  ∫  U+222B   ({,})   Horizontal zener indicator
+  ⁓  U+2053   (~)     Vertical zener indicator
+
+  Light Emitting
+  --------------
+  ⚡  U+26A1   LED indicator
+
+
+APPENDIX B: COMPONENT PREFIX CONVENTIONS
+----------------------------------------
+
+  Prefix    Component Type
+  ------    --------------
+  R         Resistor
+  VR        Variable Resistor
+  C         Capacitor
+  L         Inductor
+  D         Diode
+  ZD        Zener Diode
+  LED       Light-emitting diode
+  Q         Transistor (BJT or FET)
+  U         Integrated circuit
+  CN        Connector
+  K         Relay
+  T         Transformer
+  B         Battery
+  X         Crystal / oscillator
+  F         Fuse
+  SW        Switch
+
+
+APPENDIX C: REFERENCES
+----------------------
+[SKIDL] https://devbisme.github.io/skidl/
