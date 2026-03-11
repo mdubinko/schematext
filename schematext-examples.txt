@@ -22,7 +22,7 @@ SYSTEM
 
   KEY
   ---
-  ┯: VCC, +9V (battery)
+  ┯: V+, +9V (battery)
   ┷: GND, 0V
 
 
@@ -76,7 +76,7 @@ SYSTEM
 
   NETLIST
   -------
-  VCC> R1.1 U1.8 U1.4
+  V+> R1.1 U1.8 U1.4
   > R1.2 R2.1 U1.7
   > R2.2 C1.1 U1.6 U1.2
   > U1.5 C2.1
@@ -121,7 +121,7 @@ IN>---[input_buffer]---[ce_gain]---[output_buffer]---<OUT
 
   KEY
   ---
-  ┯: VCC, +9V
+  ┯: V+, +9V
   ┷: GND, 0V
 
   NOTES
@@ -148,19 +148,25 @@ IN>---[ C1 ]---+---<SIG_A
   -----
   High input impedance for microphone/piezo sources
   -3dB point at f = 1/(2pi × R1 × C1) ≈ 1.6Hz
+  
+  NETLIST
+  -------
+  IN> C1.1
+  SIG_A> C1.2 R1.1
+  GND> R1.2
 
 
 [ce_gain]
 =========
 
-                ┯
-                |
-          +-----+------+
-          |            |
-         [R2]         [R4]
-          |            |
-          +---+        +---[ C3 ]---<SIG_B
-          |   |        |
+                  ┯
+                  |
+              +---+----+
+              |        |
+             [R2]     [R4]
+              |        |
+              |        +---[ C3 ]---<SIG_B
+              |        |
 SIG_A>-[ C2 ]-+-----b[ Q1]
                        ▼
                        |
@@ -194,7 +200,7 @@ SIG_A>-[ C2 ]-+-----b[ Q1]
 
   NETLIST
   -------
-  VCC> R2.1 R4.1
+  V+> R2.1 R4.1
   > R2.2 Q1.b C2.2
   > R4.2 Q1.c C3.1
   > Q1.e R5.1
@@ -250,7 +256,7 @@ SYSTEM
 
   KEY
   ---
-  ┯: VCC, +12V (motor supply)
+  ┯: V+, +12V (motor supply)
   ┷: GND, 0V
   M1: DC motor, brushed, 12V
 
@@ -288,7 +294,7 @@ CTRL_A>--[R1]-╢[ Q1]                 [ Q2]╟-[R2]--<CTRL_B
 CTRL_A>--[R3]-╢[ Q3]                 [ Q4]╟-[R4]--<CTRL_B
                  ▼                     ▼
                  |                     |
-                 +-----------+-----------+
+                 +---------+-----------+
                            |
                            ┷
 
@@ -308,11 +314,11 @@ CTRL_A>--[R3]-╢[ Q3]                 [ Q4]╟-[R4]--<CTRL_B
   -----
   Forward: CTRL_A low, CTRL_B high
            Q1 on (P-FET, Vgs<0), Q4 on (N-FET, Vgs>0)
-           Current: VCC → Q1 → M+ → motor → M- → Q4 → GND
+           Current: V+ → Q1 → M+ → motor → M- → Q4 → GND
 
   Reverse: CTRL_A high, CTRL_B low
            Q2 on, Q3 on
-           Current: VCC → Q2 → M- → motor → M+ → Q3 → GND
+           Current: V+ → Q2 → M- → motor → M+ → Q3 → GND
 
   Brake: Both low → Q1+Q2 on, motor shorted through high-side
   Coast: Not achievable with 2-wire control (needs per-FET drive)
@@ -322,7 +328,7 @@ CTRL_A>--[R3]-╢[ Q3]                 [ Q4]╟-[R4]--<CTRL_B
 
   NETLIST
   -------
-  VCC> Q1.s Q2.s
+  V+> Q1.s Q2.s
   CTRL_A> R1.1 R3.1
   > R1.2 Q1.g
   > R3.2 Q3.g
@@ -455,6 +461,12 @@ IN>---------1|VIN         VOUT|3--+---<OUT
   Input must be > 7V for proper regulation
   Max continuous current: 1A (with heatsink)
   Dropout voltage: ~2V
+  
+  NETLIST
+  -------
+  IN> U1.1
+  OUT> U1.3 C2.1
+  GND> U1.2 C2.2
 
 
 ================================================================================
@@ -555,7 +567,7 @@ SYSTEM
 
   KEY
   ---
-  ┯: VCC, +5V
+  ┯: V+, +5V
   ┷: GND, 0V
   VREF_OUT: 2.500V precision reference
 

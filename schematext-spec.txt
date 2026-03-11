@@ -1,6 +1,6 @@
 SCHEMATEXT: PLAIN-TEXT ELECTRONIC SCHEMATIC DIAGRAM FORMAT
 ==========================================================
-Version: 0.3 (Draft)
+Version: 0.5 (Draft)
 
 A human-readable, hierarchical, plain-text format for electronic schematics,
 optimized for collaboration over a text-only channel.
@@ -10,7 +10,8 @@ Schematext documents are designed to be rendered in a monospace or 'code' block.
 NO TABS. Only spaces.
 
 AI agents: Whitespace and alignment in diagrams are semantically critical.
-Reason carefully about the underlying 2D structure of wires and connections.
+Reason carefully about the underlying 2D structure of wires and connections,
+and mapping sequences of spaces to tokens. DO NOT simply draw ASCII diagrams.
 
 
 1. DESIGN PRINCIPLES
@@ -81,7 +82,7 @@ Reason carefully about the underlying 2D structure of wires and connections.
 
     KEY
     ---
-    ┯: VCC, +12V
+    ┯: V+, +12V
     ┷: GND, 0V
 
   When multiple rails are used, label each. Favor ground toward diagram bottom.
@@ -110,6 +111,28 @@ Reason carefully about the underlying 2D structure of wires and connections.
 
      Where space allows, avoid 4-way connections to eliminate ambiguity.
 
+4.4  Connection is by contact, not proximity:
+
+     A terminal is connected only if a wire character directly touches the
+     terminal glyph on the correct side. Visual proximity is not connection.
+
+4.5  Layout preference — horizontal first:
+
+     When topology permits, prefer horizontal orientation for passive (2-terminal)
+     component chains. Reading left-to-right maps naturally onto signal flow and
+     avoids the column-tracking burden of vertical layouts.
+
+     Horizontal voltage divider (preferred for simple chains):
+
+       VIN>--[ R1 ]--+--[ R2 ]--┷
+                      |
+                      ---<VOUT
+
+     Reserve vertical orientation for transistors and multi-path circuits where
+     downward power-flow aids comprehension. For transistors specifically, vertical
+     keeps the gate entry clean on the side; a horizontal transistor requires a
+     gate above or below, which is harder to read in dense diagrams.
+
 
 5. NAMED PORTS
 --------------
@@ -123,6 +146,16 @@ Reason carefully about the underlying 2D structure of wires and connections.
 
 5.3  Port names at block boundaries (including the SYSTEM view) are connected
      across the entire schematic when labels match.
+
+5.4  Use port syntax (> and <) instead of plain text net labels wherever a
+     signal enters or leaves a diagram. Plain text labels are acceptable only
+     inside the KEY or NOTES sections.
+
+     Correct:   VIN>--[ R1 ]--+--[ R2 ]--┷
+     Incorrect: VIN --[ R1 ]--+--[ R2 ]-- GND
+
+     Power and ground terminals use ┯ / ┷ symbols (§3), not plain text
+     VCC, VDD, or GND labels in the diagram body.
 
 
 6. COMPONENT NOTATION
@@ -144,9 +177,9 @@ Additional whitespace inside brackets is OK for clarity.
 
 6.1  Passive components (2-lead and 3-lead adjustable):
 
-       -[ R1 ]-    -[ C1 +]-    -[ L1 ]-     -[ VR1 ]-
-                                                 ▲
-                                                 |
+       -[ R1 ]-----[ C1 +]-----[ L1 ]-----[ VR1 ]-
+                                             ▲
+                                             |
 
          |         +         |
         [R2]      [C2]      [L2]
@@ -210,6 +243,30 @@ Additional whitespace inside brackets is OK for clarity.
      - Arrow is optional where a printed schematic wouldn't show one
      - Enhancement mode assumed; depletion mode indicated separately
 
+     Connected circuit fragment — NMOS low-side switch:
+
+     VALID: gate glyph ╟ directly adjacent to compnent body
+
+       ┯
+       |
+     [ RL]
+       |
+     [ Q1]╟----<CTRL
+       ▼
+       |
+       ┷
+
+     NETLIST
+     -------
+     VDD> RL.1
+     > RL.2 Q1.d
+     CTRL> Q1.g
+     GND> Q1.s
+
+     INVALID — space between ] and ╟ breaks the symbol integrity:
+
+     [ Q1] ╟----<CTRL    ← gate terminal misdrawn; visual proximity is not connection
+
 
 6.4  Diodes:
 
@@ -254,8 +311,10 @@ Additional whitespace inside brackets is OK for clarity.
 
      - Left pins:   n|NAME   (pin number, pipe, name)
      - Right pins:  NAME|n   (name, pipe, pin number)
+     - Top/bottom pins: similar format with pin number just outside the body
      - Pin numbers correspond to physical package
      - Logical grouping preferred over physical pin layout
+
 
 7.2  Op-amps: Triangle blocks
 
@@ -275,6 +334,21 @@ Additional whitespace inside brackets is OK for clarity.
 
      Use suffixes: U1A, U1B, U1C, U1D
      Note shared power pins in KEY or NOTES.
+
+7.4  Extensions for additional situations
+
+  When a component has pins not covered by the standard notation, OR when clarity
+  benefits from it, this notation can be extended consistently with the surrounding style.
+  Good extensions:
+  - Follow the same contact rule (§4.4): a pin is connected only if a wire character
+    directly touches its indicator
+  - Are visually unambiguous in context (no new symbol needed)
+  - Are explained in KEY when non-obvious
+
+  Commonly accepted extensions:
+  - Op-amp offset/trim pins shown on the slant edges: \n--<PORT or /n--<PORT
+  - IC pins exiting the top or bottom edge, useful for VCC (top) and GND (bottom)
+    pins that connect directly to power rails
 
 
 8. KEY SECTION FORMAT
@@ -337,13 +411,20 @@ should be used to recover the intended connectivity.
               (e.g., resistors), topmost or rightmost pin = pin 1.
               Alphanumeric names allowed: 'c', 'b', 'e', '/CS', etc.
 
+     Canonical pin IDs for common component types:
+
+       BJT:  b (base), c (collector), e (emitter)
+       FET:  g (gate), s (source), d (drain)
+             Symmetric analog-switch FETs: s/d may be interchangeable;
+             note in KEY when this applies.
+
 10.2 Examples:
 
     Voltage divider (note anonymous node between resistors):
 
     NETLIST
     -------
-    VCC> R1.1
+    V+> R1.1
     > R1.2 R2.1
     GND> R2.2
 
@@ -352,7 +433,7 @@ should be used to recover the intended connectivity.
 
     NETLIST
     -------
-    VCC> R1.1 R3.1
+    V+> R1.1 R3.1
     > R1.2 Q1.b C1.2
     > R3.2 Q1.c C2.1
     > Q1.e R4.1
@@ -376,7 +457,7 @@ IN>---[preamp]---[output_stage]---<OUT
 
   KEY
   ---
-  ┯: VCC, +12V
+  ┯: V+, +12V
   ┷: GND, 0V
 
 
@@ -423,7 +504,7 @@ IN>---[C1]-+-b[ Q1]
 
   NETLIST
   -------
-  VCC> R1.1 R3.1
+  V+> R1.1 R3.1
   > R1.2 Q1.b C1.2
   > R3.2 Q1.c C2.1
   > Q1.e R4.1
@@ -468,14 +549,74 @@ IN>-----3|+   \
   GND> R5.2
 
 
-12. FILE EXTENSION
+[cmos_inv]
+==========
+
+               ┯
+               |
+               ▼
+IN>----+----╢[ QP]
+       |       |
+       |       +------<OUT
+       |       |
+       +----╢[ QN]
+               ▼
+               |
+               ┷
+
+  KEY
+  ---
+  QP: BSS84 PMOS, P-channel enhancement; source=┯, drain=OUT, gate=IN
+  QN: 2N7002 NMOS, N-channel enhancement; source=┷, drain=OUT, gate=IN
+  ┯: VDD, +3.3V
+  ┷: GND, 0V
+
+  NOTES
+  -----
+  Static CMOS inverter. Both gates connect to IN via junction at left.
+  PMOS (▼ at top, source=VDD) pulls OUT high when IN is low.
+  NMOS (▼ at bottom, source=GND) pulls OUT low when IN is high.
+  Gate glyph ╢ on each FET must be touched directly by the horizontal
+  wire — see §4.4 and §6.3 for the connection rule and invalid example.
+
+  NETLIST
+  -------
+  V+> QP.s
+  IN> QP.g QN.g
+  OUT> QP.d QN.d
+  GND> QN.s
+
+
+12. VALIDATION CHECKLIST
+------------------------
+
+Use this checklist when authoring or reviewing any SchemaText diagram,
+especially for circuits containing 3-terminal components.
+
+  1. Every 3-terminal component has exactly 3 terminals visible or
+     accounted for in the diagram.
+
+  2. The two same-axis terminals (collector/emitter on BJTs; drain/source
+     on FETs) both land on a continuous wire.
+
+  3. The perpendicular terminal (base on BJTs; gate on FETs) is wired on
+     the side implied by its glyph, touching that glyph directly.
+
+  4. Every named net in the NETLIST corresponds to one connected region
+     in the diagram.
+
+  5. Every component pin in the NETLIST is visibly reachable in the
+     diagram, unless explicitly marked "implied" in KEY or NOTES.
+
+
+13. FILE EXTENSION
 ------------------
 
   Recommended: .sch.txt
   Alternative: .schtxt
 
 
-13. FUTURE CONSIDERATIONS
+14. FUTURE CONSIDERATIONS
 -------------------------
 
 - Embedding inside Markdown documents
@@ -497,7 +638,7 @@ Official symbol first; alternatives acceptable for input in parentheses.
 
   Power, Ground & Wiring
   ----------------------
-  ┯  U+252F   Positive supply (VCC, VDD, V+, etc.)
+  ┯  U+252F   Positive supply (VCC, V+, etc.)
   ┷  U+2537   Ground/0V (alt: ⏚ U+23DA)
   +  U+002B   Junction or corner
   |  U+007C   Vertical wire
@@ -534,7 +675,7 @@ Official symbol first; alternatives acceptable for input in parentheses.
 
   Light Emitting
   --------------
-  ⚡  U+26A1   LED indicator
+  ⚡  U+26A1   LED indicator (adjacent to component body)
 
 
 APPENDIX B: COMPONENT PREFIX CONVENTIONS

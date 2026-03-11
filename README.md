@@ -45,6 +45,33 @@ reasoning capability.
 |------|-------------|
 | `schematext-spec.txt` | The format specification (current version) |
 | `schematext-examples.txt` | Worked circuit examples demonstrating the format |
+| `SKILL.md` | Skill source — the prompt and generation guidelines |
+| `schematext.skill` | Packaged skill (ZIP of SKILL.md + spec), ready to install |
+
+## Using the Skill
+
+`schematext.skill` is a [Claude Code](https://claude.ai/claude-code) skill — a
+packaged context bundle that teaches Claude how to generate, read, and validate
+Schematext diagrams.
+
+**Install:**
+
+```bash
+unzip schematext.skill -d ~/.claude/skills/
+```
+
+This creates `~/.claude/skills/schematext/` containing the skill prompt and a
+bundled copy of the spec.
+
+**Use:**
+
+Once installed, the skill auto-triggers in Claude Code whenever you ask about
+electronic circuits in text form — "draw this circuit", "sketch a schematic",
+"ASCII diagram for...", etc. You can also invoke it explicitly with `/schematext`.
+
+The skill instructs Claude to work netlist-first, count columns carefully, and
+follow the contact rule — the failure modes that trip up most models on spatial
+text tasks.
 
 ## Format Overview
 
